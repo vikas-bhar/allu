@@ -1,0 +1,15 @@
+{
+  "name": "sapling",
+  "private": true,
+  "type": "module",
+  "description": "A tree that grows while you're away. No build step — the site is plain HTML/JS. These devDependencies are only for regenerating screenshots.",
+  "scripts": {
+    "shots": "node tools/shoot.mjs",
+    "test": "node tools/test.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@sparticuz/chromium": "^158.0.0",
+    "puppeteer-core": "^26.0.0"
+  }
+}
