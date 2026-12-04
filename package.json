@@ -1,15 +1,18 @@
 {
-  "name": "sapling",
+  "name": "farmers-life",
   "private": true,
   "type": "module",
-  "description": "A tree that grows while you're away. No build step — the site is plain HTML/JS. These devDependencies are only for regenerating screenshots.",
+  "description": "A 3D farm that grows while you're away. No build step — the site is plain HTML/JS with a vendored three.js. These devDependencies are only for tests and regenerating screenshots.",
   "scripts": {
+    "test": "node tools/test.mjs",
     "shots": "node tools/shoot.mjs",
-    "test": "node tools/test.mjs"
+    "smoke": "node tools/smoke.mjs"
   },
   "devDependencies": {
-    "@napi-rs/canvas": "^1.2.1",
     "@sparticuz/chromium": "^158.0.0",
     "puppeteer-core": "^26.0.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }

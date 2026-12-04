@@ -5,14 +5,15 @@
 // Notes from the trenches:
 //  - navigate only twice at the start; repeated reload()s in headless sometimes
 //    never fire the load event
-//  - freeze the rAF loop (Sapling.ui.pause) before capturing, otherwise
+//  - freeze the rAF loop (Farm.pause) before capturing, otherwise
 //    Page.captureScreenshot races the animation and can hang
-//  - captureBeyondViewport resizes the viewport (which fires resize → fit());
-//    fit() must not reassign canvas.width or the canvas blanks
 //  - after several captures the SwiftShader compositor can wedge, so the
-//    seasonal bonus shot gets a fresh browser
+//    winter shot gets a fresh browser
+//  - clock targets are found by scanning FORWARD from today for a clear day
+//    in the wanted season, so the rig never goes stale
 import puppeteer from 'puppeteer-core';
 import chromium from '@sparticuz/chromium';
+import * as Core from '../farm-core.js';
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,10 +29,24 @@ const OUT = new URL('../screenshots/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 
 const DAY = 86400000;
-// Chosen by tools/findseed.mjs: a planting time whose seeded shape grows into
-// a balanced crown, with a rain-free first week (clear stage strip), at a
-// crisp late-morning in autumn.
-const T0 = Date.UTC(2026, 9, 13, 11, 48, 0); // 13 Oct 2026, 11:48 UTC
+const H = 3600e3;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** Scan forward from tomorrow for a day in `season` at `hour` UTC with the
+ *  wanted weather. Returns a clock timestamp (ms). */
+function findClock({ season, hour, rain = false, cloud = false }) {
+  const start = Math.floor(Date.now() / DAY);
+  for (let k = 1; k < 400; k++) {
+    const dayStart = (start + k) * DAY;
+    if (Core.SEASONS[new Date(dayStart).getUTCMonth()] !== season) continue;
+    const target = dayStart + hour * H;
+    const di = Core.dayIndex(target);
+    if (Core.rainDay(di) !== rain) continue;
+    if (Core.cloudyDay(di) !== cloud) continue;
+    return target;
+  }
+  throw new Error(`no ${season} day found`);
+}
 
 async function makeSession() {
   const browser = await puppeteer.launch({
@@ -46,97 +61,126 @@ async function makeSession() {
   page.on('pageerror', e => console.error('page error:', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('console:', m.text()); });
 
-  // 1st visit: seed localStorage with our planted/watered pair, silence toast
+  // 1st visit: seed a long-lived farm, silence the welcome toast
   await page.goto(BASE + '/', { waitUntil: 'load', timeout: 20000 });
-  await page.evaluate(({ t0, watered }) => {
-    localStorage.setItem('planted', String(t0));
-    localStorage.setItem('watered', JSON.stringify({ age: watered, mode: 'normal' }));
-    sessionStorage.setItem('sapling.toast', '1');
-  }, { t0: T0, watered: 6.6 * DAY });
+  await page.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem('farm.v1', JSON.stringify({
+      founding: now - 400 * 86400000,
+      plots: Array.from({ length: 12 }, () => null),
+      bushels: 0, planted: 0, harvested: 0, wateredAt: now, mode: 'normal'
+    }));
+  });
   // 2nd visit: boot with that state
   await page.goto(BASE + '/', { waitUntil: 'load', timeout: 20000 });
-  await page.waitForFunction(() => window.Sapling && window.Sapling.ui, { timeout: 10000 });
+  await page.waitForFunction(() => window.Farm, { timeout: 10000 });
   return { browser, page };
 }
 
 let { browser, page } = await makeSession();
 
-async function stage(ageDays, wateredDays) {
-  console.log(`stage day ${ageDays} (watered ${wateredDays})`);
-  await page.evaluate(({ planted, watered, target }) => {
-    window.Sapling.ui.setPlant(planted, watered);
-    window.Sapling.ui.seekTo(target);
-  }, { planted: T0, watered: wateredDays * DAY, target: T0 + ageDays * DAY });
-  await new Promise(r => setTimeout(r, 900)); // let the rAF loop settle
-}
-
-async function save(name, fullPage) {
+async function capture(name) {
+  await page.evaluate(() => window.Farm.pause());
+  await sleep(220);
   const url = new URL(name, OUT);
-  await page.evaluate(() => window.Sapling.ui.pause()); // freeze the rAF loop
-  await new Promise(r => setTimeout(r, 150));
-  try {
-    if (fullPage) {
-      await page.screenshot({ path: url.pathname, fullPage: true });
-    } else {
-      const el = await page.$('.stage');
-      await el.screenshot({ path: url.pathname });
-    }
-    console.log('shot', name);
-  } finally {
-    await page.evaluate(() => window.Sapling.ui.resume()).catch(() => {});
+  await page.screenshot({ path: url.pathname });
+  console.log('shot', name);
+  await page.evaluate(() => window.Farm.resume());
+}
+
+/* --------------------------------------------------------------- hero -- */
+const heroClock = findClock({ season: 'summer', hour: 9.5, rain: false, cloud: false });
+console.log('hero clock:', new Date(heroClock).toISOString());
+await page.evaluate((clock) => {
+  const F = window.Farm;
+  const off = clock - Date.now();
+  F.setOffsetDays(off / 86400000);
+  F.clearPlots();
+  // [plot, crop, final age in days, final hours since watering]
+  const plan = [
+    [0, 'potato', 2.15, 3], [1, 'wheat', 2.6, 3], [2, 'carrot', 1.55, 3],
+    [3, 'corn', 3.1, 3], [4, 'potato', 0.8, 3], [5, 'wheat', 1.2, 3],
+    [6, 'carrot', 0.6, 3], [7, 'corn', 1.4, 3], [8, 'potato', 1.9, 3],
+    [9, 'wheat', 2.4, 3], [10, 'carrot', 1.3, 3] // plot 11 stays empty
+  ];
+  for (const [i, crop, ageD, waterH] of plan) {
+    F.plant(i, crop, ageD * 86400000 - off, waterH * 3600e3 - off);
   }
-}
+  F.setFarm({ bushels: 14, planted: 47, harvested: 12 });
+}, heroClock);
+await sleep(700);
+await page.evaluate(() => window.Farm.setFarmer(2, 'harvest')); // ripe carrot
+await sleep(350);
+await capture('hero.png');
 
-// 1. hero — fully grown on a clear autumn morning (README top image)
-await stage(7, 6.6);
-await save('hero.png', true);
-
-// 2. three stages of life, canvas crops for the side-by-side strip
-const stages = [
-  { name: 'stage-day0.png', age: 0, watered: 0 },
-  { name: 'stage-day4.png', age: 4, watered: 3.6 },
-  { name: 'stage-day7.png', age: 7, watered: 6.6 }
+/* ------------------------------------------------------------- stages -- */
+const stageClock = findClock({ season: 'spring', hour: 10.5, rain: false, cloud: false });
+console.log('stage clock:', new Date(stageClock).toISOString());
+const stagePlan = [
+  { file: 'stage-1.png', ageD: 0.45, label: 'sprouted' },
+  { file: 'stage-2.png', ageD: 0.9, label: 'growing' },
+  { file: 'stage-3.png', ageD: 1.45, label: 'nearly ripe' }
 ];
-for (const s of stages) {
-  await stage(s.age, s.watered);
-  await save(s.name, false);
+for (const s of stagePlan) {
+  await page.evaluate(({ clock, ageD }) => {
+    const F = window.Farm;
+    const off = clock - Date.now();
+    F.setOffsetDays(off / 86400000);
+    F.clearPlots();
+    for (let i = 0; i < 12; i++) {
+      F.plant(i, 'carrot', ageD * 86400000 - off, 2 * 3600e3 - off);
+    }
+    F.setFarm({ bushels: 9, planted: 40, harvested: 9 });
+    F.setFarmer(5, 'plant');
+  }, { clock: stageClock, ageD: s.ageD });
+  await sleep(650);
+  await capture(s.file);
 }
 
-// 3. neglected tree — nine days old, never watered (shows the wilt mechanic)
-await stage(9, 0);
-await save('wilt.png', true);
-
-// 4. summer — in a FRESH browser, the compositor wedges after ~5 captures
+/* ------------------------------------------------- winter night (fresh) -- */
 await browser.close();
 ({ browser, page } = await makeSession());
-await stage(265, 264.6);
-await save('summer.png', true);
+
+const nightClock = findClock({ season: 'winter', hour: 21.6, rain: true, cloud: false });
+console.log('night clock:', new Date(nightClock).toISOString());
+await page.evaluate((clock) => {
+  const F = window.Farm;
+  const off = clock - Date.now();
+  F.setOffsetDays(off / 86400000);
+  F.clearPlots();
+  const plan = [
+    [0, 'potato', 2.2, 4], [1, 'wheat', 2.7, 4], [2, 'carrot', 1.6, 4],
+    [3, 'corn', 3.2, 4], [4, 'potato', 1.0, 4], [5, 'wheat', 1.5, 4],
+    [6, 'carrot', 0.8, 4], [7, 'corn', 1.7, 4], [8, 'potato', 2.0, 4],
+    [9, 'wheat', 2.5, 4]
+  ];
+  for (const [i, crop, ageD, waterH] of plan) {
+    F.plant(i, crop, ageD * 86400000 - off, waterH * 3600e3 - off);
+  }
+  F.setFarm({ bushels: 31, planted: 63, harvested: 19 });
+}, nightClock);
+await sleep(700);
+await page.evaluate(() => window.Farm.setFarmer(9, 'water'));
+await sleep(350);
+await capture('winter-night.png');
 
 await browser.close();
 
-// 5. stitch the three canvas crops into the labelled stage strip
+/* ------------------------------------------- stage strip montage (CPU) -- */
 const { execFileSync } = await import('node:child_process');
 const shots = f => new URL(f, OUT).pathname;
+const montageCore = [
+  '-background', '#0d1120', '-fill', '#e8ecf6',
+  '-gravity', 'south', '-geometry', '+8+46',
+  '-label', 'day 0.4 · sprouted', shots('stage-1.png'),
+  '-label', 'day 0.9 · growing', shots('stage-2.png'),
+  '-label', 'day 1.45 · nearly ripe', shots('stage-3.png'),
+  shots('stages-raw.png')
+];
 try {
-  execFileSync('montage', [
-    '-font', 'DejaVu-Sans', '-pointsize', '26',
-    '-background', '#0d1120', '-fill', '#e8ecf6',
-    '-gravity', 'south', '-geometry', '+6+38',
-    '-label', 'day 0 · just planted', shots('stage-day0.png'),
-    '-label', 'day 4 · a sapling', shots('stage-day4.png'),
-    '-label', 'day 7 · fully grown', shots('stage-day7.png'),
-    shots('stages-raw.png')
-  ]);
+  execFileSync('montage', ['-font', 'DejaVu-Sans', '-pointsize', '30', ...montageCore]);
 } catch {
-  execFileSync('montage', [
-    '-pointsize', '26',
-    '-background', '#0d1120', '-fill', '#e8ecf6',
-    '-gravity', 'south', '-geometry', '+6+38',
-    '-label', 'day 0 · just planted', shots('stage-day0.png'),
-    '-label', 'day 4 · a sapling', shots('stage-day4.png'),
-    '-label', 'day 7 · fully grown', shots('stage-day7.png'),
-    shots('stages-raw.png')
-  ]);
+  execFileSync('montage', ['-pointsize', '30', ...montageCore]);
 }
 execFileSync('convert', [shots('stages-raw.png'), '-depth', '8',
   '-define', 'png:compression-level=9', shots('stages.png')]);

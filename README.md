@@ -1,105 +1,106 @@
-# Sapling 🌱
+# Farmer's Life 🚜
 
-**A tree that grows while you're away.** Plant a seed in your browser and it
-keeps living when you close the tab — getting older, thirstier, and more
-seasonal every time you come back.
+A clean **3D overview of a farmer's life**: plant potatoes, wheat, carrots and
+corn in twelve plots, water them before the soil dries, harvest for bushels —
+while the seasons and the day/night sky turn with your real clock. Close the
+tab, come back tomorrow: the farm kept going.
 
-> **⏱ Want to see it change fast?** Open the demo with **`#fast`** on the end of
-> the URL — a whole seven-day life passes in **20 seconds** (growth, wilting,
-> rain, the lot). Or drag the **time-travel slider** under the canvas to jump
-> forward months in a second. Normal speed is still the default; `#fast` exists
-> so reviewers don't have to wait a week.
+![The farm on a summer morning: ripe crops sparkle, the farmer harvests a carrot, bushels in the barn](screenshots/hero.png)
 
-**▶ Live demo:** _deploying…_ <!-- LIVE_URL -->
+## What changes · how fast · how to speed it up
 
-![Three stages of the tree's life: a seed, a young sapling, and a fully grown autumn tree](screenshots/stages.png)
+- **What changes:** every plot grows through five visible stages
+  (seed → sprout → growing → nearly ripe → ripe, ripe crops sparkle).
+  Soil moisture decays and re-waters itself when a seeded rainstorm passes;
+  neglected crops wilt and brown. Harvests add to the bushel counter. Seasons,
+  weather, sun, moon and stars are all derived from the clock. State is just
+  timestamps in `localStorage` (`farm.v1`), so everything survives a reload and
+  keeps aging while you're away.
+- **How fast:** Potato **2 days** · Wheat **2.5 days** · Carrot **1.5 days** ·
+  Corn **3 days**. Soil dries out **1.5 days** after watering.
+- **Speed it up:** open the page with **`#fast`** (e.g. `/index.html#fast`) —
+  the same engine runs at ×8640, so a full growth cycle takes **20 seconds**
+  and the soil dries in 45 s. The badge in the corner tells you which clock
+  you're on.
 
-## What changes
+**▶ Try it in under 2 minutes:** live demo — _publishing…_ `<!-- LIVE_URL -->`
+· click an empty plot to plant, click a ripe plot to harvest, press **Water**
+for the whole farm, drag to orbit, scroll to zoom. Add `#fast` to the URL and
+plant something: ripe in twenty seconds.
 
-| Thing | How it changes | How fast |
-|---|---|---|
-| **Size** | Seed → sprout → sapling → full crown, drawn as recursive branches that unfurl level by level | 7 days to fully grown (20 s in `#fast`) |
-| **Water** | Moisture bar decays; below 35 % the leaves brown, droop and drop and the branches sag. **💧 Water it** to recover. | Dries out after ~1.5 days (45 s in `#fast`) |
-| **Rain** | One calendar day in four rains (seeded by the day itself). Rain refills the soil, so sometimes you get a reprieve. | always |
-| **Seasons** | Spring blossoms, deep summer green, autumn colour + falling leaves, bare winter branches with snow on them | follows your calendar |
-| **Day & night** | Sky gradient, sun, moon with a phase, stars, fireflies on summer nights | follows the clock, every frame |
-| **Wind** | Branches sway continuously — harder when the tree is thirsty, calmer at night | every frame |
+![Three growth stages of a carrot field: sprouted, growing, nearly ripe](screenshots/stages.png)
 
-Everything above is **derived state** — the page stores only *when you planted*
-(and when you last watered), then works the rest out from the clock. Leave for
-a month, come back: a month older, probably dry, in whatever season it really is.
-
-![The fully grown tree on the page](screenshots/hero.png)
-
-## Try it yourself
-
-1. **Watch a whole life in 20 seconds** — add `#fast` to the URL.
-2. **Forget to water it** — in `#fast`, leave it alone for a minute and watch
-   the bar hit zero: leaves brown, droop and fall. Hit 💧 to bring it back.
-3. **Time travel** — drag the slider under the canvas; seasons and day/night
-   move with it (−365 to +400 days). *Back to now* resets it.
-4. **Start over** — 🌱 *New seed* clears localStorage and plants a fresh seed
-   (each visitor's tree is their own; every seed grows a different shape).
+![The same farm on a snowy winter night: house windows glow, snow falls, ripe crops still sparkle](screenshots/winter-night.png)
 
 ## How it works
 
-Three tricks, all in [`plant.js`](plant.js) (~1000 lines, no dependencies):
+All time math lives in one pure module, `farm-core.js` — no DOM, no three.js:
 
-1. **Save the birthday, not the plant.** `localStorage.planted` is one
-   timestamp. `age = (now − planted) × speed`, growth `g = age / 7 days`.
-   It grows while the page is closed because the clock does the work.
-2. **Seeded randomness (mulberry32).** The branch tree is drawn from an RNG
-   seeded by your planting time, so the shape is *yours* forever. Every node
-   consumes its five random numbers even before it has grown, so new twigs
-   never shuffle the ones already on screen.
-3. **A virtual clock.** `virtualNow = planted + age` drives the season (month),
-   sun/moon (hour) and rain (calendar-day seed). `#fast` multiplies `age` by
-   30240× (7 days per 20 seconds); the slider adds a day offset to the same
-   clock, which is how the screenshots above were staged.
+```js
+virtualNow = founding + (now − founding) × speed + timeTravelOffset
+//          speed = 1 normally, 8640 in #fast  (2 days per 20 s)
 
-The pure core (`computeState` + `render`) runs headlessly with no DOM — that's
-what [`tools/test.mjs`](tools/test.mjs) exercises.
-
-## Run it locally (under a minute)
-
-No build step, no dependencies, no server required:
-
-```bash
-git clone https://github.com/vikas-bhar/allu.git && cd allu
-python3 -m http.server 8765     # or: npx serve, or just open index.html
-# → http://localhost:8765      (add #fast to taste)
+growth  g = clamp((virtualNow − plantedAt) / crop.grownMs, 0, 1)   // 0…1
+moisture  = 1 − ageSinceWatering / dryMs  + bonuses from seeded rain days
 ```
 
-Opening `index.html` directly from disk works too.
+`main.js` is only presentation: it asks `farm-core.js` "what time is it, how
+wet is plot 3, is the corn ripe?" and draws the answer with a vendored
+three.js (r187, in `vendor/` — no bundler, no CDN). The same model runs in
+`tools/test.mjs` (64 assertions), in `tools/shoot.mjs` (the screenshot rig),
+and in the browser — that's why the screenshots can seek to a summer morning
+or a winter night without cheating.
 
-## Rebuild it from scratch
+Weather and cloudiness come from `mulberry32(dayIndex)` — deterministic
+per-day seeds, so every visitor sees the same rain on the same date, and the
+tests can assert it.
 
-| File | What's in it |
-|---|---|
-| [`index.html`](index.html) | Page shell, HUD, controls, styles — no frameworks |
-| [`plant.js`](plant.js) | The whole toy: state math + canvas renderer + UI wiring |
-| [`screenshots/`](screenshots) | README images (regenerate with `npm run shots`) |
-| [`tools/`](tools) | Tests & screenshot tooling (dev only — the site doesn't need them) |
+## Controls
+
+| Action | How |
+| --- | --- |
+| Plant | pick a crop in the dock (or keys `1`–`4`), click an empty plot |
+| Water one plot / all | click a growing plot / press **Water** |
+| Harvest | click a ripe (sparkling) plot |
+| Look around | drag to orbit, scroll to pinch-zoom |
+| Start over | **New farm** (wipes `localStorage`) |
+
+## Run it locally
+
+Any static file server works — there is no build step:
 
 ```bash
-npm test          # 30 sanity checks on the growth/moisture/season maths
-npm run shots     # regenerate every screenshot (needs a local server on :8765)
-node tools/findseed.mjs   # picks a planting time that grows a balanced tree
+python3 -m http.server 8765
+# then open http://localhost:8765/  and  http://localhost:8765/#fast
 ```
 
-`npm install` first for the tools (they pull `@napi-rs/canvas`,
-`puppeteer-core` and `@sparticuz/chromium` — only used to render test frames
-and screenshots; none of it ships to the page).
+## Tests & screenshots
 
-## Screenshots
+```bash
+npm install        # dev deps only (headless Chromium for shots)
+npm test           # 64 assertions on the growth/weather engine
+npm run shots      # regenerates screenshots/ (server must be on :8765)
+npm run smoke      # quick "does the scene boot" check
+```
 
-| | |
-|---|---|
-| ![neglected tree, day 9](screenshots/wilt.png) | ![summer, day 265](screenshots/summer.png) |
-| *Day 9, never watered — 0 %, “Thirsty — water me!”* | *Day 265, summer — seasons keep turning* |
+`npm run shots` scans forward for a clear morning in each season, seeds a
+farm, seeks the clock and captures with a real headless Chromium. Tip: drop a
+`NotoColorEmoji.ttf` into your `FONTCONFIG_PATH/fonts` so the HUD emoji show
+up in the shots (they already show in real browsers).
 
----
+## Repository layout
 
-Built for the **Growth card**. Starting point was the card's own
-“web page with one plant on it” tutorial; mulberry32 is the classic
-seeded RNG of the same name. Source: [github.com/vikas-bhar/allu](https://github.com/vikas-bhar/allu).
+```
+index.html      page shell + HUD + import map
+farm-core.js    pure time/growth/weather engine (tested)
+main.js         three.js scene, farmer, interaction, render loop
+vendor/three/   vendored three.js r187 (module build + OrbitControls)
+tools/          test.mjs · shoot.mjs · smoke.mjs
+screenshots/    README images (regenerate with npm run shots)
+```
+
+## Deploying
+
+The site is fully static — any host works (GitHub Pages: *Settings → Pages →
+deploy from branch `main`, root*). Once a URL exists, paste it above where it
+says `<!-- LIVE_URL -->`.
