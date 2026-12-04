@@ -1,0 +1,18 @@
+{
+  "name": "farmers-life",
+  "private": true,
+  "type": "module",
+  "description": "A 3D farm that grows while you're away. No build step — the site is plain HTML/JS with a vendored three.js. These devDependencies are only for tests and regenerating screenshots.",
+  "scripts": {
+    "test": "node tools/test.mjs",
+    "shots": "node tools/shoot.mjs",
+    "smoke": "node tools/smoke.mjs"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.0",
+    "puppeteer-core": "^26.0.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Farmer's Life — a farm that grows while you're away</title>
+<meta name="description" content="A clean 3D overview of a small farm: plant potatoes, wheat, carrots and corn, water them, watch them grow while you're away, and harvest when ripe. The whole farm works itself out from the clock." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌾</text></svg>" />
+<style>
+  :root {
+    --ink: #1e2a32;
+    --muted: #5b6b76;
+    --card: rgba(255, 255, 255, 0.82);
+    --card-line: rgba(255, 255, 255, 0.65);
+    --green: #2f9e56;
+    --green-dark: #237a42;
+    --sun: #f5a623;
+    --shadow: 0 10px 30px rgba(20, 40, 60, 0.18);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: #aee3ff;
+    -webkit-font-smoothing: antialiased;
+  }
+  #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+
+  .glass {
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--card-line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  /* ---- top left: the farm's diary ---- */
+  #hud-left {
+    position: fixed; top: 14px; left: 14px; z-index: 5;
+    padding: 12px 16px; min-width: 210px;
+  }
+  #hud-left h1 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+  #hud-left h1 .leaf { color: var(--green); }
+  #hud-left .line { margin-top: 3px; font-size: 13.5px; color: var(--muted); }
+  #hud-left .line b { color: var(--ink); font-weight: 600; }
+
+  /* ---- top right: the pantry ---- */
+  #hud-right {
+    position: fixed; top: 14px; right: 14px; z-index: 5;
+    padding: 12px 16px; text-align: right;
+  }
+  #bushels { font-size: 22px; font-weight: 700; }
+  #bushels .tick { display: inline-block; transition: transform 0.25s ease; }
+  #bushels .tick.pop { transform: scale(1.35); }
+  #hud-right .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  #fast-badge {
+    display: none; margin-top: 6px; font-size: 12px; font-weight: 700;
+    color: #8a5b00; background: rgba(245, 166, 35, 0.22);
+    border: 1px solid rgba(245, 166, 35, 0.55);
+    padding: 2px 8px; border-radius: 999px;
+  }
+  body.fast #fast-badge { display: inline-block; }
+
+  /* ---- bottom dock: the toolbox ---- */
+  #dock {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    z-index: 5; display: flex; gap: 10px; align-items: center;
+    padding: 10px 12px; max-width: calc(100vw - 24px); flex-wrap: wrap;
+    justify-content: center;
+  }
+  .crop-btn {
+    width: 58px; height: 58px; border-radius: 14px; border: 2px solid transparent;
+    background: rgba(255, 255, 255, 0.9); cursor: pointer; font-size: 26px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    padding: 0; position: relative;
+  }
+  .crop-btn small { font-size: 9.5px; color: var(--muted); font-weight: 600; }
+  .crop-btn:hover { transform: translateY(-3px); }
+  .crop-btn.selected {
+    border-color: var(--green); box-shadow: 0 0 0 3px rgba(47, 158, 86, 0.25);
+    transform: translateY(-3px);
+  }
+  .crop-btn .days {
+    position: absolute; top: -7px; right: -6px; font-size: 9px; font-weight: 700;
+    background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 5px;
+  }
+  .dock-sep { width: 1px; height: 42px; background: rgba(30, 42, 50, 0.15); }
+  .tool-btn {
+    height: 58px; min-width: 58px; padding: 0 14px; border-radius: 14px;
+    border: 2px solid transparent; background: rgba(255, 255, 255, 0.9);
+    cursor: pointer; font-size: 22px; display: flex; align-items: center; gap: 7px;
+    transition: transform 0.12s ease, border-color 0.12s ease; font-weight: 600;
+    color: var(--ink);
+  }
+  .tool-btn span.lbl { font-size: 13px; }
+  .tool-btn:hover { transform: translateY(-3px); }
+  .tool-btn.water { border-color: rgba(64, 156, 255, 0.6); }
+  .tool-btn.thirsty { animation: throb 1.5s ease-in-out infinite; border-color: #ff8b5e; }
+  @keyframes throb {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 139, 94, 0); }
+    50% { box-shadow: 0 0 0 7px rgba(255, 139, 94, 0.3); }
+  }
+  .tool-btn.ghost { font-size: 20px; opacity: 0.85; }
+
+  /* ---- hint line + toast + tooltip ---- */
+  #hint {
+    position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+    z-index: 4; font-size: 13px; color: rgba(255, 255, 255, 0.95);
+    background: rgba(20, 34, 44, 0.55); padding: 6px 14px; border-radius: 999px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #toast {
+    position: fixed; top: 74px; left: 50%; transform: translateX(-50%);
+    z-index: 6; padding: 10px 18px; font-size: 14px; opacity: 0;
+    transition: opacity 0.4s ease; pointer-events: none; text-align: center;
+    max-width: min(560px, 92vw);
+  }
+  #toast.show { opacity: 1; }
+  #tip {
+    position: fixed; z-index: 7; pointer-events: none; display: none;
+    font-size: 12.5px; padding: 6px 10px; border-radius: 10px;
+    background: rgba(20, 34, 44, 0.88); color: #fff; white-space: nowrap;
+    transform: translate(12px, -28px);
+  }
+  #tip b { color: #ffd66b; }
+
+  /* ---- how-it-works card ---- */
+  #about {
+    position: fixed; left: 14px; bottom: 14px; z-index: 5;
+    padding: 10px 14px; font-size: 12.5px; color: var(--muted); max-width: 300px;
+    display: none;
+  }
+  #about.show { display: block; }
+  #about b { color: var(--ink); }
+  #about-btn {
+    position: fixed; left: 14px; bottom: 14px; z-index: 5;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--card-line);
+    background: var(--card); cursor: pointer; font-size: 16px; font-weight: 700;
+    color: var(--muted); box-shadow: var(--shadow);
+  }
+  #about-btn:hover { color: var(--ink); }
+  #about.show + #about-btn { bottom: 130px; }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.92em; background: rgba(30, 42, 50, 0.08);
+    padding: 1px 6px; border-radius: 6px;
+  }
+  noscript p {
+    position: fixed; inset: auto 16px 90px 16px; z-index: 9;
+    background: #fff4e0; border: 1px solid #f5a623; border-radius: 12px;
+    padding: 12px 16px;
+  }
+  @media (max-width: 560px) {
+    #hud-left { min-width: 0; padding: 9px 12px; }
+    #hud-left h1 { font-size: 15px; }
+    .crop-btn { width: 50px; height: 50px; font-size: 22px; }
+    .tool-btn { height: 50px; min-width: 50px; }
+    #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<header id="hud-left" class="glass">
+  <h1>Farmer's Life <span class="leaf">🌾</span></h1>
+  <div class="line" id="day-line">planting the first seed…</div>
+  <div class="line" id="clock-line"></div>
+</header>
+
+<aside id="hud-right" class="glass">
+  <div id="bushels" title="Bushels in the barn"><span class="tick">🌾</span> <span id="bushel-count">0</span></div>
+  <div class="sub" id="farm-stats">0 planted · 0 harvested</div>
+  <div id="fast-badge">⚡ fast mode</div>
+</aside>
+
+<nav id="dock" class="glass" aria-label="Farm tools">
+  <!-- crop buttons are built by main.js -->
+  <div class="dock-sep"></div>
+  <button class="tool-btn water" id="water-btn" title="Water every plot">💧 <span class="lbl">Water</span></button>
+  <button class="tool-btn ghost" id="reset-btn" title="Start a brand-new farm">New farm</button>
+</nav>
+
+<div id="hint">click a plot to plant · water before the soil dries · ripe crops sparkle</div>
+<div id="toast" class="glass"></div>
+<div id="tip"></div>
+<div id="about" class="glass">
+  <b>The farm never stops.</b> Each plot remembers only <code>plantedAt</code>;
+  size and ripeness are computed from the clock every frame, so crops keep
+  growing while the tab is closed. Rain waters the soil on its own — one day
+  in four. Add <code>#fast</code> to the URL to watch a whole season pass in
+  20 seconds.
+</div>
+<button id="about-btn" title="How it works">?</button>
+
+<noscript><p>This farm is drawn live in your browser — it needs JavaScript.</p></noscript>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js" } }
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
