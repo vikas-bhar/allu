@@ -201,9 +201,10 @@
 
 <noscript><p>This farm is drawn live in your browser — it needs JavaScript.</p></noscript>
 
-<script type="importmap">
-{ "imports": { "three": "./vendor/three/three.module.js" } }
-</script>
-<script type="module" src="main.js"></script>
+<!-- bundle.js is main.js + farm-core.js + three.js in one classic script,
+     so the page also runs when you double-click index.html (file://).
+     Sources stay readable in main.js / farm-core.js / vendor/three;
+     rebuild with:  npm run build -->
+<script src="bundle.js"></script>
 </body>
 </html>

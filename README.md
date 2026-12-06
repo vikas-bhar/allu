@@ -23,10 +23,18 @@ tab, come back tomorrow: the farm kept going.
   and the soil dries in 45 s. The badge in the corner tells you which clock
   you're on.
 
-**▶ Try it in under 2 minutes:** live demo — _publishing…_ `<!-- LIVE_URL -->`
-· click an empty plot to plant, click a ripe plot to harvest, press **Water**
-for the whole farm, drag to orbit, scroll to zoom. Add `#fast` to the URL and
-plant something: ripe in twenty seconds.
+**▶ Try it in under 2 minutes:**
+
+1. **Download** [farmers-life.zip](https://github.com/vikas-bhar/allu/raw/main/dist/farmers-life.zip)
+   → unzip → **double-click `index.html`**. That's it — the farm runs
+   offline straight from disk (the whole app is one committed `bundle.js`;
+   no server, no install).
+2. *…or play live:* _publishing…_ `<!-- LIVE_URL -->` — GitHub Pages is one
+   click away in *Settings → Pages → Deploy from branch `main`, root*.
+
+Then: click an empty plot to plant, click a ripe plot to harvest, press
+**Water** for the whole farm, drag to orbit, scroll to zoom. Add `#fast` to
+the URL and plant something: ripe in twenty seconds.
 
 ![Three growth stages of a carrot field: sprouted, growing, nearly ripe](screenshots/stages.png)
 
@@ -46,10 +54,12 @@ moisture  = 1 − ageSinceWatering / dryMs  + bonuses from seeded rain days
 
 `main.js` is only presentation: it asks `farm-core.js` "what time is it, how
 wet is plot 3, is the corn ripe?" and draws the answer with a vendored
-three.js (r187, in `vendor/` — no bundler, no CDN). The same model runs in
-`tools/test.mjs` (64 assertions), in `tools/shoot.mjs` (the screenshot rig),
-and in the browser — that's why the screenshots can seek to a summer morning
-or a winter night without cheating.
+three.js (r187, sources in `vendor/` — no CDN). `bundle.js` is
+`main.js + farm-core.js + three.js` in one classic script (esbuild), which is
+why the page also runs from a plain `file://` double-click. The same model
+runs in `tools/test.mjs` (64 assertions), in `tools/shoot.mjs` (the
+screenshot rig), and in the browser — that's why the screenshots can seek to
+a summer morning or a winter night without cheating.
 
 Weather and cloudiness come from `mulberry32(dayIndex)` — deterministic
 per-day seeds, so every visitor sees the same rain on the same date, and the
@@ -67,7 +77,8 @@ tests can assert it.
 
 ## Run it locally
 
-Any static file server works — there is no build step:
+Fastest: **double-click `index.html`** (everything is in the committed
+`bundle.js`). Or serve it:
 
 ```bash
 python3 -m http.server 8765
@@ -77,10 +88,11 @@ python3 -m http.server 8765
 ## Tests & screenshots
 
 ```bash
-npm install        # dev deps only (headless Chromium for shots)
+npm install        # dev deps only (esbuild + headless Chromium for shots)
 npm test           # 64 assertions on the growth/weather engine
-npm run shots      # regenerates screenshots/ (server must be on :8765)
-npm run smoke      # quick "does the scene boot" check
+npm run build      # rebuild bundle.js from main.js + farm-core.js + three
+npm run shots      # build + regenerate screenshots/ (server on :8765)
+npm run smoke      # build + quick "does the scene boot" check (http or file://)
 ```
 
 `npm run shots` scans forward for a clear morning in each season, seeds a
@@ -91,10 +103,11 @@ up in the shots (they already show in real browsers).
 ## Repository layout
 
 ```
-index.html      page shell + HUD + import map
+index.html      page shell + HUD (loads bundle.js)
+bundle.js       committed one-file build — what actually runs (npm run build)
 farm-core.js    pure time/growth/weather engine (tested)
 main.js         three.js scene, farmer, interaction, render loop
-vendor/three/   vendored three.js r187 (module build + OrbitControls)
+vendor/three/   vendored three.js r187 sources (module build + OrbitControls)
 tools/          test.mjs · shoot.mjs · smoke.mjs
 screenshots/    README images (regenerate with npm run shots)
 ```
