@@ -24,7 +24,10 @@ let errors = [];
 page.on('pageerror', e => { errors.push('pageerror: ' + e.message); });
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
-await page.goto(BASE + '/#fast', { waitUntil: 'load', timeout: 20000 });
+const START = BASE.startsWith('file://')
+  ? (BASE.endsWith('.html') ? BASE : BASE + '/index.html') + '#fast'
+  : BASE + '/#fast';
+await page.goto(START, { waitUntil: 'load', timeout: 20000 });
 try {
   await page.waitForFunction(() => window.Farm, { timeout: 10000 });
 } catch (e) {

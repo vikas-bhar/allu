@@ -2,14 +2,16 @@
   "name": "farmers-life",
   "private": true,
   "type": "module",
-  "description": "A 3D farm that grows while you're away. No build step — the site is plain HTML/JS with a vendored three.js. These devDependencies are only for tests and regenerating screenshots.",
+  "description": "A 3D farm that grows while you are away. bundle.js is the committed one-file build (esbuild); sources stay readable in main.js / farm-core.js / vendor/three. Dev deps are only for tests and screenshots.",
   "scripts": {
     "test": "node tools/test.mjs",
-    "shots": "node tools/shoot.mjs",
-    "smoke": "node tools/smoke.mjs"
+    "shots": "npm run build && node tools/shoot.mjs",
+    "smoke": "npm run build && node tools/smoke.mjs",
+    "build": "esbuild main.js --bundle --format=iife --outfile=bundle.js --minify"
   },
   "devDependencies": {
     "@sparticuz/chromium": "^158.0.0",
+    "esbuild": "^0.28.2",
     "puppeteer-core": "^26.0.0"
   },
   "dependencies": {
