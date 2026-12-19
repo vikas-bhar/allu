@@ -104,6 +104,9 @@
     50% { box-shadow: 0 0 0 7px rgba(255, 139, 94, 0.3); }
   }
   .tool-btn.ghost { font-size: 20px; opacity: 0.85; }
+  .crop-btn:focus-visible, .tool-btn:focus-visible, #about-btn:focus-visible {
+    outline: 3px solid var(--ink); outline-offset: 3px;
+  }
 
   /* ---- hint line + toast + tooltip ---- */
   #hint {
@@ -131,7 +134,7 @@
 
   /* ---- how-it-works card ---- */
   #about {
-    position: fixed; left: 14px; bottom: 14px; z-index: 5;
+    position: fixed; left: 14px; bottom: 62px; z-index: 5;
     padding: 10px 14px; font-size: 12.5px; color: var(--muted); max-width: 300px;
     display: none;
   }
@@ -139,12 +142,14 @@
   #about b { color: var(--ink); }
   #about-btn {
     position: fixed; left: 14px; bottom: 14px; z-index: 5;
-    width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--card-line);
-    background: var(--card); cursor: pointer; font-size: 16px; font-weight: 700;
+    height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--card-line);
+    background: var(--card); cursor: pointer; font-size: 13px; font-weight: 700;
     color: var(--muted); box-shadow: var(--shadow);
   }
   #about-btn:hover { color: var(--ink); }
-  #about.show + #about-btn { bottom: 130px; }
+  #about ol { margin: 6px 0; padding-left: 20px; }
+  #about li + li { margin-top: 3px; }
+  #about p { margin: 6px 0 0; }
 
   code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -161,7 +166,12 @@
     #hud-left h1 { font-size: 15px; }
     .crop-btn { width: 50px; height: 50px; font-size: 22px; }
     .tool-btn { height: 50px; min-width: 50px; }
-    #hint { display: none; }
+    #hint {
+      display: block; bottom: 150px; white-space: normal; width: max-content;
+      text-align: center; border-radius: 12px; font-size: 11.5px;
+    }
+    #about { left: 12px; right: 12px; bottom: 250px; max-width: none; }
+    #about-btn { left: 12px; bottom: 194px; }
   }
 </style>
 </head>
@@ -183,21 +193,24 @@
 <nav id="dock" class="glass" aria-label="Farm tools">
   <!-- crop buttons are built by main.js -->
   <div class="dock-sep"></div>
-  <button class="tool-btn water" id="water-btn" title="Water every plot">💧 <span class="lbl">Water</span></button>
+  <button class="tool-btn water" id="water-btn" title="Water every planted crop">💧 <span class="lbl">Water all</span></button>
   <button class="tool-btn ghost" id="reset-btn" title="Start a brand-new farm">New farm</button>
 </nav>
 
-<div id="hint">click a plot to plant · water before the soil dries · ripe crops sparkle</div>
+<div id="hint" role="status" aria-live="polite">Choose a crop, then tap an empty plot · tap growing crops to water · tap ripe crops to harvest</div>
 <div id="toast" class="glass"></div>
 <div id="tip"></div>
 <div id="about" class="glass">
-  <b>The farm never stops.</b> Each plot remembers only <code>plantedAt</code>;
-  size and ripeness are computed from the clock every frame, so crops keep
-  growing while the tab is closed. Rain waters the soil on its own — one day
-  in four. Add <code>#fast</code> to the URL to watch a whole season pass in
-  20 seconds.
+  <b>How to play</b>
+  <ol>
+    <li>Choose a crop from the tray.</li>
+    <li>Tap an empty plot to plant.</li>
+    <li>Tap a growing crop to water it; tap a sparkling ripe crop to harvest.</li>
+  </ol>
+  <p><b>Water all</b> waters every planted crop. Crops keep growing while
+  you're away. Drag to look around; scroll or pinch to zoom.</p>
 </div>
-<button id="about-btn" title="How it works">?</button>
+<button id="about-btn" title="Show game instructions" aria-controls="about" aria-expanded="false">? How to play</button>
 
 <noscript><p>This farm is drawn live in your browser — it needs JavaScript.</p></noscript>
 

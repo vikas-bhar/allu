@@ -30,8 +30,8 @@ tab, come back tomorrow: the farm kept going.
    The committed `bundle.js` runs offline straight from disk; no server or
    install is required.
 
-Then: click an empty plot to plant, click a ripe plot to harvest, press
-**Water** for the whole farm, drag to orbit, scroll to zoom. Add `#fast` to
+Then: tap/click an empty plot to plant, tap/click a ripe plot to harvest, press
+**Water all** for the whole farm, drag to orbit, scroll to zoom. Add `#fast` to
 the URL and plant something: ripe in twenty seconds.
 
 ![Three growth stages of a carrot field: sprouted, growing, nearly ripe](screenshots/stages.png)
@@ -67,11 +67,14 @@ tests can assert it.
 
 | Action | How |
 | --- | --- |
-| Plant | pick a crop in the dock (or keys `1`–`4`), click an empty plot |
-| Water one plot / all | click a growing plot / press **Water** |
-| Harvest | click a ripe (sparkling) plot |
-| Look around | drag to orbit, scroll to pinch-zoom |
+| Plant | choose a crop in the tray (or keys `1`–`4`), then tap/click an empty plot |
+| Water one plot / all | tap/click a growing plot / press **Water all** |
+| Harvest | tap/click a ripe (sparkling) plot |
+| Look around | drag to orbit; scroll or pinch to zoom |
 | Start over | **New farm** (wipes `localStorage`) |
+
+The **How to play** button shows the steps in-game; a short reminder also
+stays visible on small screens.
 
 ## Run it locally
 

@@ -1043,13 +1043,13 @@ function tipText(idx) {
   const w = worldAt(Date.now());
   if (!plot) {
     const c = CROPS[selectedCrop];
-    return `Empty plot — click to plant <b>${c.emoji} ${c.name}</b> (${(c.grownMs / DAY).toFixed(1)} days)`;
+    return `Empty plot — tap to plant <b>${c.emoji} ${c.name}</b> (${(c.grownMs / DAY).toFixed(1)} days)`;
   }
   const growth = Core.cropGrowth(plot, w);
   const m = Core.moistureAt(w, plot.wateredAt);
   const c = CROPS[plot.crop];
   const soil = `${Math.round(m * 100)}% soil`;
-  if (growth.ripe) return `<b>${c.emoji} ${c.name}</b> — ripe! click to harvest 🌾 (${soil})`;
+  if (growth.ripe) return `<b>${c.emoji} ${c.name}</b> — ripe! tap to harvest 🌾 (${soil})`;
   const pct = Math.round(growth.g * 100);
   return `<b>${c.emoji} ${c.name}</b> — ${Core.stageName(growth.g)} (${pct}%) · ${soil}`;
 }
@@ -1131,18 +1131,24 @@ const sep = dock.querySelector('.dock-sep');
 for (const key of CROP_KEYS) {
   const c = CROPS[key];
   const b = document.createElement('button');
+  b.type = 'button';
   b.className = 'crop-btn' + (key === selectedCrop ? ' selected' : '');
   b.dataset.crop = key;
   b.title = `${c.name} — ready in ${(c.grownMs / DAY).toFixed(1)} days`;
+  b.setAttribute('aria-label', `${c.name}, ready in ${(c.grownMs / DAY).toFixed(1)} days`);
+  b.setAttribute('aria-pressed', String(key === selectedCrop));
   b.innerHTML = `${c.emoji}<small>${c.name}</small><span class="days">${(c.grownMs / DAY).toFixed(1)}d</span>`;
   b.addEventListener('click', () => selectCrop(key));
   dock.insertBefore(b, sep);
 }
 function selectCrop(key) {
   selectedCrop = key;
-  document.querySelectorAll('.crop-btn').forEach(b =>
-    b.classList.toggle('selected', b.dataset.crop === key));
-  setHint(`${CROPS[key].name} selected — click an empty plot to plant`);
+  document.querySelectorAll('.crop-btn').forEach(b => {
+    const selected = b.dataset.crop === key;
+    b.classList.toggle('selected', selected);
+    b.setAttribute('aria-pressed', String(selected));
+  });
+  setHint(`${CROPS[key].name} selected — tap an empty plot to plant`);
 }
 
 document.getElementById('water-btn').addEventListener('click', waterAll);
@@ -1151,8 +1157,11 @@ document.getElementById('reset-btn').addEventListener('click', () => {
   try { localStorage.removeItem(LS_KEY); } catch (e) {}
   location.reload();
 });
-document.getElementById('about-btn').addEventListener('click', () => {
-  document.getElementById('about').classList.toggle('show');
+const about = document.getElementById('about');
+const aboutBtn = document.getElementById('about-btn');
+aboutBtn.addEventListener('click', () => {
+  const isOpen = about.classList.toggle('show');
+  aboutBtn.setAttribute('aria-expanded', String(isOpen));
 });
 
 window.addEventListener('keydown', (e) => {
@@ -1180,8 +1189,8 @@ function showToast(text, ms = 6500) {
 if (Date.now() - farm.founding < 8000) {
   setTimeout(() => showToast(
     FAST
-      ? '⚡ <b>Fast mode</b> — the whole farm runs on a 20-second clock. Plant something!'
-      : '🌾 <b>Your farm was founded today.</b> Plant a crop, water it, and come back tomorrow — or add <code>#fast</code> to watch a season pass in 20 seconds.',
+      ? '⚡ <b>Fast mode</b> — choose a crop and tap an empty plot. Crops ripen in seconds!'
+      : '🌾 <b>Your farm is ready.</b> Choose a crop, tap an empty plot, then water growing crops and harvest when they sparkle.',
     8000
   ), 500);
 }
@@ -1213,7 +1222,7 @@ function refreshHUD(w, t) {
   }
   const thirsty = minM < WILT_AT;
   waterBtn.classList.toggle('thirsty', thirsty);
-  waterBtn.querySelector('.lbl').textContent = thirsty ? 'Thirsty!' : 'Water';
+  waterBtn.querySelector('.lbl').textContent = thirsty ? 'Thirsty!' : 'Water all';
 }
 
 /* =============================== the loop =============================== */
