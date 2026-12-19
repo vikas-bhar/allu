@@ -25,12 +25,10 @@ tab, come back tomorrow: the farm kept going.
 
 **▶ Try it in under 2 minutes:**
 
-1. **Download** [farmers-life.zip](https://github.com/vikas-bhar/allu/raw/main/dist/farmers-life.zip)
-   → unzip → **double-click `index.html`**. That's it — the farm runs
-   offline straight from disk (the whole app is one committed `bundle.js`;
-   no server, no install).
-2. *…or play live:* _publishing…_ `<!-- LIVE_URL -->` — GitHub Pages is one
-   click away in *Settings → Pages → Deploy from branch `main`, root*.
+1. **Play live:** [allu-rd4b-psi.vercel.app](https://allu-rd4b-psi.vercel.app).
+2. **Run from source:** clone this repository and double-click `index.html`.
+   The committed `bundle.js` runs offline straight from disk; no server or
+   install is required.
 
 Then: click an empty plot to plant, click a ripe plot to harvest, press
 **Water** for the whole farm, drag to orbit, scroll to zoom. Add `#fast` to
@@ -114,6 +112,5 @@ screenshots/    README images (regenerate with npm run shots)
 
 ## Deploying
 
-The site is fully static — any host works (GitHub Pages: *Settings → Pages →
-deploy from branch `main`, root*). Once a URL exists, paste it above where it
-says `<!-- LIVE_URL -->`.
+The site is fully static and can be hosted anywhere. The current live build is
+at [allu-rd4b-psi.vercel.app](https://allu-rd4b-psi.vercel.app).
