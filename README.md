@@ -70,4 +70,5 @@ Two tests currently assume the UTC time zone. In other time zones, run
 AI wrote most of the code in this project, using a chat assistant. My part was
 the idea, the design and some of the code.
 
-An AI agent also reviewed the repository and wrote this README.
+and reviewed by me and suggest changes that are good for project 
+
