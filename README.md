@@ -67,8 +67,4 @@ Two tests currently assume the UTC time zone. In other time zones, run
 
 ## How AI was used
 
-i use to wrote most of the code in this project. My part was
-the idea, the design and some of the code, also to review and suggest changes.
-
-and reviewed by me and suggest changes that are good for project 
-
+I used AI to write most of the code in this project. My part was the idea, the design, some of the code, reviewing what AI made, and suggesting changes to make the game better.
