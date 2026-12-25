@@ -67,7 +67,7 @@ Two tests currently assume the UTC time zone. In other time zones, run
 
 ## How AI was used
 
-i use to wrote most of the code in this project, using a chat assistant. My part was
+i use to wrote most of the code in this project. My part was
 the idea, the design and some of the code, also to review and suggest changes.
 
 and reviewed by me and suggest changes that are good for project 
